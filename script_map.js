@@ -27,7 +27,7 @@ try {
     // "ReferenceError: Can't find variable: require", so wait for the loader
     // instead of assuming it is already available.
     function when_arcgis_ready(callback) {
-        const timeout_ms = 30000;
+        const timeout_ms = 60000;
         const started = Date.now();
         (function wait_for_loader() {
             if (typeof window.require === "function") {
