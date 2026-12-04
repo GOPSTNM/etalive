@@ -38,9 +38,13 @@ async function ctb_local_storage_item(label, url, validity_period) {
             }
         }
         if (error) throw error;
-        localStorage.setItem(label, JSON.stringify(return_data));
-        data_dictionary[label] = Date.now();
-        localStorage.setItem("ctb_data_dictionary", JSON.stringify(data_dictionary))
+        try {
+            localStorage.setItem(label, JSON.stringify(return_data));
+            data_dictionary[label] = Date.now();
+            localStorage.setItem("ctb_data_dictionary", JSON.stringify(data_dictionary));
+        } catch (storage_error) {
+            console.log(storage_error);
+        }
     }
     return return_data;
 }

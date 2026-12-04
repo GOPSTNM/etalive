@@ -25,8 +25,13 @@ async function kmb_setup() {
         prepare_get_stop_data();
     } catch (error) {
         console.log("Setup data failed.");
-        document.getElementById("message_text_area").innerHTML = "An error occured. Please reload the page.";
-        alert("An error occured. Please reload the page.");
+        // map.html does not have a message area; the map can still work without
+        // the KMB stop list, so do not interrupt the user with an alert there.
+        const message = document.getElementById("message_text_area");
+        if (message) {
+            message.innerHTML = "An error occured. Please reload the page.";
+            alert("An error occured. Please reload the page.");
+        }
     }
 }
 async function kmb_setup_eta_page() {
@@ -63,12 +68,15 @@ async function kmb_local_storage_item(label, url, validity_period) {
             }
         }
         if (error) throw error;
-        localStorage.setItem(label, JSON.stringify(return_data));
-        data_dictionary[label] = Date.now();
+        // Safari has a smaller localStorage quota than Chrome and it can throw
+        // in private browsing. Caching is only an optimisation, so keep the
+        // fetched data in memory instead of failing the whole page.
         try {
+            localStorage.setItem(label, JSON.stringify(return_data));
+            data_dictionary[label] = Date.now();
             localStorage.setItem("kmb_data_dictionary", JSON.stringify(data_dictionary));
-        } catch (error) {
-            console.log(error);
+        } catch (storage_error) {
+            console.log(storage_error);
         }
     }
     return return_data;
@@ -76,28 +84,30 @@ async function kmb_local_storage_item(label, url, validity_period) {
 function prepare_name_replacements() {
     const name_word_replacements_en = kmb_stop_name_data["replacements_en"];
     const name_escaped_keys_en = Object.keys(name_word_replacements_en).map(key => key.replace(/[-\/\\^$*+?.()|[\]{}]/g, "\\$&"));
-    const name_replacements_regex_en = new RegExp(`(?<=^|[\\s()\\-])(${name_escaped_keys_en.join("|")})(?=[\\s()\\-']|$)`, "gi");
+    // The leading separator is captured instead of using a lookbehind assertion
+    // so the regex also parses in Safari 16.3 and earlier.
+    const name_replacements_regex_en = new RegExp(`(^|[\\s()\\-])(${name_escaped_keys_en.join("|")})(?=[\\s()\\-']|$)`, "gi");
     const name_word_replacements_tc = kmb_stop_name_data["replacements_tc"];
     const name_escaped_keys_tc = Object.keys(name_word_replacements_tc).map(key => key.replace(/[-\/\\^$*+?.()|[\]{}]/g, "\\$&"));
     const name_replacements_regex_tc = new RegExp(`(${name_escaped_keys_tc.join("|")})`, "gi");
     const name_pole_id_regex = /\s\(([A-Z]{2}\d{3}[A-Z]?)\)$/i;
-    const name_title_case_regex = /(?<=^|[\s\-()\/\\.])[a-z]/g;
+    const name_title_case_regex = /(^|[\s\-()\/\\.])([a-z])/g;
     window.kmb_proper_stop_name_en = function (name) {
-        const stop_name = name.replace(name_pole_id_regex, "").trim().replace(/(?<!\s)\(/g, " (").replace(/,(?!\s)/g, ", ");
-        let proper_stop_name = stop_name.toLowerCase().replace(name_title_case_regex, (txt) => {
-            return txt.toUpperCase();
+        const stop_name = name.replace(name_pole_id_regex, "").trim().replace(/(^|[^\s])\(/g, "$1 (").replace(/,(?!\s)/g, ", ");
+        let proper_stop_name = stop_name.toLowerCase().replace(name_title_case_regex, (matched, separator, letter) => {
+            return separator + letter.toUpperCase();
         });
-        return proper_stop_name.replace(name_replacements_regex_en, (matched) => {
+        return proper_stop_name.replace(name_replacements_regex_en, (matched, separator, name) => {
             const name_replace_key = Object.keys(name_word_replacements_en).find(
-                key => key.toLowerCase() === matched.toLowerCase()
+                key => key.toLowerCase() === name.toLowerCase()
             );
-            return name_word_replacements_en[name_replace_key] || matched;
+            return separator + (name_word_replacements_en[name_replace_key] || name);
         });
     }
     window.kmb_proper_stop_name_tc = function (name) {
         const stop_name = name.replace(name_pole_id_regex, "").trim().replace(/,(?!\s)/g, ", ");
-        let proper_stop_name = stop_name.toLowerCase().replace(name_title_case_regex, (txt) => {
-            return txt.toUpperCase();
+        let proper_stop_name = stop_name.toLowerCase().replace(name_title_case_regex, (matched, separator, letter) => {
+            return separator + letter.toUpperCase();
         });
         return proper_stop_name.replace(name_replacements_regex_tc, (matched) => {
             const name_replace_key = Object.keys(name_word_replacements_tc).find(
