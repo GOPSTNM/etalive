@@ -34,7 +34,7 @@ try {
                 callback(window.require);
             } else if (Date.now() - started > timeout_ms) {
                 show_map_error("The map could not be loaded. Please check your connection and reload the page.");
-                console.log("ArcGIS API failed to load.");
+                alert("ArcGIS API failed to load.");
             } else {
                 setTimeout(wait_for_loader, 50);
             }
