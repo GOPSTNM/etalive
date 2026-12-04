@@ -208,6 +208,7 @@ try {
         });
     });
 } catch (e) {
+    alert(e);
     console.log(e);
     show_map_error("The map could not be loaded. Please reload the page.");
 }
